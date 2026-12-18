@@ -195,7 +195,7 @@ class _AgentApiRequestHandler(BaseHTTPRequestHandler):
         if not request_path.startswith(prefix) or not request_path.endswith(path_suffix):
             raise AgentApiRequestError(HTTPStatus.NOT_FOUND, "unknown path")
         encoded_unique_key = request_path[len(prefix) : len(request_path) - len(path_suffix)]
-        if not encoded_unique_key or "/" in encoded_unique_key:
+        if not encoded_unique_key:
             raise AgentApiRequestError(HTTPStatus.NOT_FOUND, "unknown path")
         return unquote(encoded_unique_key)
 
