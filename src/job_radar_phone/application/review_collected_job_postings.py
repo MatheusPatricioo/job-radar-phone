@@ -13,13 +13,15 @@ from job_radar_phone.application.ports.application_base_text_source import (
 from job_radar_phone.application.ports.collected_job_posting_repository import (
     CollectedJobPostingRepository,
 )
+from job_radar_phone.domain.application_text_template import (
+    application_text_for,
+)
 from job_radar_phone.domain.collected_job_posting import (
     AgentDecision,
     AlreadyAppliedError,
     ApplicationStatus,
     CollectedJobPosting,
     PossibleDuplicate,
-    application_text_for,
 )
 
 

@@ -3,18 +3,11 @@ dependencies. Words are compared without accents or letter case, as whole words,
 "senior" also catches "Sênior" but "lead" does not catch "leadership"."""
 
 import re
-import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from job_radar_phone.domain.job_posting import JobPosting
-
-
-def text_without_accents_in_lower_case(text: str) -> str:
-    decomposed_text = unicodedata.normalize("NFKD", text)
-    return "".join(
-        character for character in decomposed_text if not unicodedata.combining(character)
-    ).lower()
+from job_radar_phone.domain.text_comparison import text_without_accents_in_lower_case
 
 
 def mentions_any_whole_word(text: str, words: tuple[str, ...]) -> bool:

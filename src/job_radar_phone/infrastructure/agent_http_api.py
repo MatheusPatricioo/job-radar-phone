@@ -25,13 +25,15 @@ from job_radar_phone.application.review_collected_job_postings import (
     CollectedJobPostingNotFoundError,
     ReviewCollectedJobPostings,
 )
+from job_radar_phone.domain.application_text_template import (
+    UnfillablePlaceholderError,
+)
 from job_radar_phone.domain.collected_job_posting import (
     AgentDecision,
     AlreadyAppliedError,
     ApplicationStatus,
     CollectedJobPosting,
     InvalidAgentDecisionError,
-    UnfillablePlaceholderError,
 )
 
 LOOPBACK_HOST = "127.0.0.1"
