@@ -68,12 +68,26 @@ on every request, so edits count without a restart. Until the file exists and ev
 is filled in (no `VAZIA: escreva aqui` marker left), the endpoint and the agent brief
 answer `404`, so the agent never sends a half-written text.
 
-`GET /job-postings/{unique_key}/agent-brief` returns the posting essentials (key, title,
+The base text is a template: never write a company name in it, use placeholders, which
+the server fills from each posting, so no application goes out with another company's name:
+
+| Placeholder | Filled with |
+| --- | --- |
+| `{company_name}` | the posting's company |
+| `{job_title}` | the posting's title |
+| `{job_link}` | the posting's link |
+| `{location}` | the posting's location |
+
+`GET /application-base-text` returns the template as written. `GET
+/job-postings/{unique_key}/agent-brief` returns the posting essentials (key, title,
 company, location, link, description, publication date, status, possible duplicates) and
-`application_base_text`, so the agent needs one call per posting.
+`application_text`, the template filled for that posting, so the agent needs one call per
+posting and may still adjust the text. When a placeholder is unknown or the posting has no
+value for it, the brief answers `422` naming the placeholder, instead of a text with a gap.
 
 Errors: `401` missing or wrong key, `400` invalid filter or body, `404` unknown posting,
-path or base text not written yet, `409` already applied. The body is `{"error": "<what went wrong>"}`.
+path or base text not written yet, `409` already applied, `422` placeholder that cannot
+be filled for that posting. The body is `{"error": "<what went wrong>"}`.
 
 ## Example
 

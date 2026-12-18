@@ -20,7 +20,7 @@ from tests.conftest import CURRENT_TIME, JobPostingFactory
 from tests.fakes import FixedApplicationBaseTextSource
 
 TEST_AGENT_API_KEY = "test-agent-api-key"
-APPLICATION_BASE_TEXT = "Hello, I am a back-end developer."
+APPLICATION_BASE_TEXT = "Hello {company_name}, I am a back-end developer."
 
 
 @pytest.fixture
@@ -145,7 +145,9 @@ def test_agent_brief_has_the_base_text_and_the_applied_duplicate(agent_api_addre
     )
 
     assert http_status == HTTPStatus.OK
-    assert response_fields["application_base_text"] == APPLICATION_BASE_TEXT
+    assert response_fields["application_text"] == (
+        "Hello Example Company, I am a back-end developer."
+    )
     assert response_fields["possible_duplicates"] == [
         {"unique_key": "example-jobs:999", "application_status": "applied"}
     ]

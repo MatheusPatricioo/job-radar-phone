@@ -18,7 +18,7 @@ from job_radar_phone.domain.collected_job_posting import (
 from tests.conftest import CURRENT_TIME
 from tests.fakes import FixedApplicationBaseTextSource, InMemoryCollectedJobPostingRepository
 
-APPLICATION_BASE_TEXT = "Hello, I am a back-end developer."
+APPLICATION_BASE_TEXT = "Hello {company_name}, I am a back-end developer."
 
 
 @pytest.fixture
@@ -142,7 +142,7 @@ def test_agent_brief_brings_the_posting_and_the_base_text(
     agent_brief = review.get_agent_brief("example-jobs:1001")
 
     assert agent_brief.collected_job_posting.unique_key == "example-jobs:1001"
-    assert agent_brief.application_base_text == APPLICATION_BASE_TEXT
+    assert agent_brief.application_text == "Hello Example Company, I am a back-end developer."
 
 
 def test_base_text_not_written_yet_fails(

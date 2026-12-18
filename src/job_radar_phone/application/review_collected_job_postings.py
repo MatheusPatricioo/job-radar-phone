@@ -19,6 +19,7 @@ from job_radar_phone.domain.collected_job_posting import (
     ApplicationStatus,
     CollectedJobPosting,
     PossibleDuplicate,
+    application_text_for,
 )
 
 
@@ -35,7 +36,8 @@ class AgentBrief:
     """Everything the agent needs to apply to one posting, in one answer."""
 
     collected_job_posting: CollectedJobPosting
-    application_base_text: str
+    application_text: str
+    """The base text with this posting's placeholders filled; the agent may still adjust it."""
 
 
 class ReviewCollectedJobPostings:
@@ -75,8 +77,11 @@ class ReviewCollectedJobPostings:
         return application_base_text
 
     def get_agent_brief(self, unique_key: str) -> AgentBrief:
+        """Raises UnfillablePlaceholderError when the base text cannot fit this posting."""
+        collected_job_posting = self.get_collected_job_posting(unique_key)
         return AgentBrief(
-            self.get_collected_job_posting(unique_key), self.get_application_base_text()
+            collected_job_posting,
+            application_text_for(self.get_application_base_text(), collected_job_posting),
         )
 
     def record_agent_decision(

@@ -31,6 +31,7 @@ from job_radar_phone.domain.collected_job_posting import (
     ApplicationStatus,
     CollectedJobPosting,
     InvalidAgentDecisionError,
+    UnfillablePlaceholderError,
 )
 
 LOOPBACK_HOST = "127.0.0.1"
@@ -74,7 +75,7 @@ def agent_brief_as_json(agent_brief: AgentBrief) -> dict[str, Any]:
     )
     for field_name in FIELDS_LEFT_OUT_OF_THE_AGENT_BRIEF:
         del fields[field_name]
-    return {**fields, "application_base_text": agent_brief.application_base_text}
+    return {**fields, "application_text": agent_brief.application_text}
 
 
 def _application_status_from_text(status_text: str) -> ApplicationStatus:
@@ -134,6 +135,11 @@ class _AgentApiRequestHandler(BaseHTTPRequestHandler):
             http_status, response_fields = (
                 HTTPStatus.NOT_FOUND,
                 {"error": "the owner has not written the base application text yet"},
+            )
+        except UnfillablePlaceholderError as unfillable_placeholder:
+            http_status, response_fields = (
+                HTTPStatus.UNPROCESSABLE_ENTITY,
+                {"error": str(unfillable_placeholder)},
             )
         except AlreadyAppliedError:
             http_status, response_fields = (
