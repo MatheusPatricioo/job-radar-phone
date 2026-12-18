@@ -61,6 +61,12 @@ postings around the clock, and managing it from a chat bot.
 - [ ] Health checks: battery, temperature, storage and uptime alerts
 - [ ] More sources and a setup guide
 
+## Agent API
+
+An AI agent chosen by the owner reads the collected postings and records what it did
+with each one through a small HTTP API on the phone, reachable only over SSH. The bot
+itself never applies to jobs. See [docs/agent-api.md](docs/agent-api.md).
+
 ## Security
 
 - Secrets (bot token, API keys) live only in a local `.env` file on the phone, never in

@@ -1,0 +1,78 @@
+# Agent API
+
+A small HTTP API on the phone for the owner's AI agent, whichever agent he picks. The bot
+only collects and filters job postings; the agent reads them through this API, decides
+what to do with each one and records its decision here. The bot never applies to jobs.
+
+## Security
+
+- The server listens on `127.0.0.1:8780` on the phone only: it is not reachable from the
+  local network or the internet.
+- The agent reaches it through an SSH tunnel, with the same key-only SSH access used to
+  administer the phone.
+- Every request needs `Authorization: Bearer <agent API key>`. The key lives in
+  `~/.config/job-radar-phone/agent_api_key` on the phone (mode 600) and in the owner's
+  private secrets folder on the PC. It is never committed, printed or logged.
+
+## Open the tunnel
+
+```sh
+ssh -N -p 8022 -i <phone SSH key> -L 8780:127.0.0.1:8780 <termux user>@<phone address>
+```
+
+While it runs, `http://127.0.0.1:8780` on the agent's machine is the API on the phone.
+
+## Endpoints
+
+All answers are JSON. Dates are ISO 8601; `first_seen_at` and `status_updated_at` are UTC.
+A posting is identified by its `unique_key`, `<job site>:<id on that site>`, like
+`gupy:10583921`.
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /job-postings` | Lists collected postings, oldest first, without descriptions. |
+| `GET /job-postings/{unique_key}` | One posting, with its description. |
+| `POST /job-postings/{unique_key}/decision` | Records what the agent did with it. |
+
+`GET /job-postings` filters, both optional:
+
+- `status`: `pending`, `applied` or `skipped`. Every posting starts as `pending`.
+- `collected_since`: an ISO 8601 date and time, like `2026-12-18T00:00:00-03:00` (encode
+  `+` as `%2B` in an offset). Without a time zone it is read as UTC.
+
+`POST .../decision` body:
+
+```json
+{"status": "applied", "note": "short note for the owner, up to 500 characters"}
+```
+
+It answers with the updated posting.
+
+Errors: `401` missing or wrong key, `400` invalid filter or body, `404` unknown posting or
+path. The body is `{"error": "<what went wrong>"}`.
+
+## Example
+
+With the tunnel open, and the key in a file the agent can read (the key stays out of the
+command line and the shell history):
+
+```sh
+umask 077  # the config file holds the key: only its owner may read it
+printf 'header = "Authorization: Bearer %s"\n' "$(cat agent_api_key)" > agent_api_curl_config
+curl -K agent_api_curl_config \
+    "http://127.0.0.1:8780/job-postings?status=pending&collected_since=2026-12-18T00:00:00-03:00"
+curl -K agent_api_curl_config \
+    -X POST -H "Content-Type: application/json" \
+    -d '{"status": "skipped", "note": "requires 5 years of Java"}' \
+    "http://127.0.0.1:8780/job-postings/gupy:10583921/decision"
+```
+
+## Running it on the phone
+
+`scripts/install_agent_api_service.sh` installs it once as the termux-services service
+`job-radar-agent-api`, which restarts it if it stops and starts it after a reboot. Its log
+is in `$PREFIX/var/log/sv/job-radar-agent-api/current`.
+
+```sh
+SVDIR=$PREFIX/var/service sv status job-radar-agent-api
+```

@@ -10,22 +10,22 @@ from job_radar_phone.application.collect_new_job_postings import CollectNewJobPo
 from job_radar_phone.infrastructure.job_collection_settings_file import (
     read_job_collection_settings,
 )
-from job_radar_phone.infrastructure.sqlite_seen_job_posting_repository import (
-    SqliteSeenJobPostingRepository,
+from job_radar_phone.infrastructure.sqlite_job_posting_repository import (
+    SqliteJobPostingRepository,
 )
 from tests.conftest import CURRENT_TIME, JobPostingFactory
 from tests.fakes import FakeJobSiteCollector, RecordingJobPostingNotifier
 
 
 @pytest.fixture
-def sqlite_repository() -> Iterator[SqliteSeenJobPostingRepository]:
-    in_memory_repository = SqliteSeenJobPostingRepository(":memory:")
+def sqlite_repository() -> Iterator[SqliteJobPostingRepository]:
+    in_memory_repository = SqliteJobPostingRepository(":memory:")
     yield in_memory_repository
     in_memory_repository.close()
 
 
 def test_only_new_postings_that_pass_the_configured_filters_reach_the_owner(
-    sqlite_repository: SqliteSeenJobPostingRepository, make_job_posting: JobPostingFactory
+    sqlite_repository: SqliteJobPostingRepository, make_job_posting: JobPostingFactory
 ) -> None:
     posting_in_belo_horizonte = make_job_posting(id_on_source_site="1")
     remote_posting = make_job_posting(id_on_source_site="2", is_remote=True, city="Recife")

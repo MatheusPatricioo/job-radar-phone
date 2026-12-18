@@ -17,8 +17,8 @@ from job_radar_phone.infrastructure.job_collection_settings_file import (
 from job_radar_phone.infrastructure.job_site_collectors.gupy_job_site_collector import (
     GupyJobSiteCollector,
 )
-from job_radar_phone.infrastructure.sqlite_seen_job_posting_repository import (
-    SqliteSeenJobPostingRepository,
+from job_radar_phone.infrastructure.sqlite_job_posting_repository import (
+    SqliteJobPostingRepository,
 )
 from job_radar_phone.infrastructure.telegram_job_posting_notifier import (
     TelegramJobPostingNotifier,
@@ -46,7 +46,7 @@ def main() -> None:
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
 
     settings = read_job_collection_settings()
-    seen_job_posting_repository = SqliteSeenJobPostingRepository(arguments.history)
+    seen_job_posting_repository = SqliteJobPostingRepository(arguments.history)
     job_posting_notifier: JobPostingNotifier = (
         TelegramJobPostingNotifier.from_secrets_folder()
         if arguments.send_to_telegram

@@ -1,7 +1,15 @@
 """Test doubles for the application ports: no network, no chat, no files."""
 
+from dataclasses import replace
+from datetime import datetime
+
 from job_radar_phone.application.ports.job_posting_notifier import JobPostingNotificationError
 from job_radar_phone.application.ports.job_site_collector import JobSiteUnavailableError
+from job_radar_phone.domain.collected_job_posting import (
+    AgentDecision,
+    ApplicationStatus,
+    CollectedJobPosting,
+)
 from job_radar_phone.domain.job_posting import JobPosting
 
 
@@ -51,3 +59,36 @@ class FailingJobPostingNotifier:
 
     def notify_about_new_job_posting(self, job_posting: JobPosting) -> None:
         raise JobPostingNotificationError("chat unreachable")
+
+
+class InMemoryCollectedJobPostingRepository:
+    def __init__(self, collected_job_postings: list[CollectedJobPosting]) -> None:
+        self.collected_job_postings_by_key = {
+            posting.unique_key: posting for posting in collected_job_postings
+        }
+
+    def list_collected_job_postings(
+        self, application_status: ApplicationStatus | None, collected_since: datetime | None
+    ) -> list[CollectedJobPosting]:
+        return [
+            posting
+            for posting in self.collected_job_postings_by_key.values()
+            if application_status in (None, posting.application_status)
+            and (collected_since is None or posting.first_seen_at >= collected_since)
+        ]
+
+    def find_collected_job_posting(self, unique_key: str) -> CollectedJobPosting | None:
+        return self.collected_job_postings_by_key.get(unique_key)
+
+    def record_agent_decision(
+        self, unique_key: str, agent_decision: AgentDecision, decided_at: datetime
+    ) -> bool:
+        if unique_key not in self.collected_job_postings_by_key:
+            return False
+        self.collected_job_postings_by_key[unique_key] = replace(
+            self.collected_job_postings_by_key[unique_key],
+            application_status=agent_decision.application_status,
+            agent_note=agent_decision.note,
+            status_updated_at=decided_at,
+        )
+        return True
