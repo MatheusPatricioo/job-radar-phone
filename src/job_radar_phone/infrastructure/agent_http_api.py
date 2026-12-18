@@ -12,7 +12,6 @@ Every request needs "Authorization: Bearer <agent API key>". The server listens 
 import hmac
 import json
 from collections.abc import Callable
-from dataclasses import asdict
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -20,7 +19,6 @@ from typing import Any
 from urllib.parse import SplitResult, parse_qs, unquote, urlsplit
 
 from job_radar_phone.application.review_collected_job_postings import (
-    AgentBrief,
     ApplicationBaseTextNotSetUpError,
     CollectedJobPostingNotFoundError,
     ReviewCollectedJobPostings,
@@ -32,8 +30,12 @@ from job_radar_phone.domain.collected_job_posting import (
     AgentDecision,
     AlreadyAppliedError,
     ApplicationStatus,
-    CollectedJobPosting,
     InvalidAgentDecisionError,
+)
+from job_radar_phone.infrastructure.agent_api_responses import (
+    AgentBriefResponse,
+    JobPostingDetailResponse,
+    JobPostingSummaryResponse,
 )
 
 LOOPBACK_HOST = "127.0.0.1"
@@ -42,12 +44,6 @@ DECISION_PATH_SUFFIX = "/decision"
 AGENT_BRIEF_PATH_SUFFIX = "/agent-brief"
 APPLICATION_BASE_TEXT_PATH = "/application-base-text"
 EVERY_STATUS_FILTER = "all"
-FIELDS_LEFT_OUT_OF_THE_AGENT_BRIEF = (
-    "source_site_name",
-    "first_seen_at",
-    "agent_note",
-    "status_updated_at",
-)
 MAXIMUM_REQUEST_BODY_BYTES = 10_000
 
 
@@ -55,29 +51,6 @@ class AgentApiRequestError(Exception):
     def __init__(self, http_status: HTTPStatus, message: str) -> None:
         super().__init__(message)
         self.http_status = http_status
-
-
-def collected_job_posting_as_json(
-    collected_job_posting: CollectedJobPosting, include_description: bool
-) -> dict[str, Any]:
-    """Dates as ISO 8601 text. The list leaves descriptions out to stay small."""
-    fields = asdict(collected_job_posting)
-    if not include_description:
-        del fields["description"]
-    return {
-        field_name: field_value.isoformat() if isinstance(field_value, datetime) else field_value
-        for field_name, field_value in fields.items()
-    }
-
-
-def agent_brief_as_json(agent_brief: AgentBrief) -> dict[str, Any]:
-    """Only what applying needs, so the agent spends fewer tokens."""
-    fields = collected_job_posting_as_json(
-        agent_brief.collected_job_posting, include_description=True
-    )
-    for field_name in FIELDS_LEFT_OUT_OF_THE_AGENT_BRIEF:
-        del fields[field_name]
-    return {**fields, "application_text": agent_brief.application_text}
 
 
 def _application_status_from_text(status_text: str) -> ApplicationStatus:
@@ -174,16 +147,16 @@ class _AgentApiRequestHandler(BaseHTTPRequestHandler):
             }
         if request_url.path.endswith(AGENT_BRIEF_PATH_SUFFIX):
             unique_key = self._unique_key_in(request_url.path, AGENT_BRIEF_PATH_SUFFIX)
-            return HTTPStatus.OK, agent_brief_as_json(
+            return HTTPStatus.OK, AgentBriefResponse.from_agent_brief(
                 self.review_collected_job_postings.get_agent_brief(unique_key)
-            )
+            ).as_json()
         unique_key = self._unique_key_in(request_url.path, path_suffix="")
         collected_job_posting = self.review_collected_job_postings.get_collected_job_posting(
             unique_key
         )
-        return HTTPStatus.OK, collected_job_posting_as_json(
-            collected_job_posting, include_description=True
-        )
+        return HTTPStatus.OK, JobPostingDetailResponse.from_collected_job_posting(
+            collected_job_posting
+        ).as_json()
 
     def _list_job_postings(self, query_parameters: dict[str, list[str]]) -> dict[str, Any]:
         """Pending postings by default; status=all lists every status."""
@@ -201,7 +174,7 @@ class _AgentApiRequestHandler(BaseHTTPRequestHandler):
         )
         return {
             "job_postings": [
-                collected_job_posting_as_json(posting, include_description=False)
+                JobPostingSummaryResponse.from_collected_job_posting(posting).as_json()
                 for posting in collected_job_postings
             ]
         }
@@ -212,9 +185,9 @@ class _AgentApiRequestHandler(BaseHTTPRequestHandler):
         collected_job_posting = self.review_collected_job_postings.record_agent_decision(
             unique_key, agent_decision
         )
-        return HTTPStatus.OK, collected_job_posting_as_json(
-            collected_job_posting, include_description=True
-        )
+        return HTTPStatus.OK, JobPostingDetailResponse.from_collected_job_posting(
+            collected_job_posting
+        ).as_json()
 
     def _unique_key_in(self, request_path: str, path_suffix: str) -> str:
         """Reads "gupy:123" out of /job-postings/gupy:123{path_suffix}."""
