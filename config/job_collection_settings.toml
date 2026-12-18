@@ -1,16 +1,20 @@
 # What the bot collects and keeps. Words are compared without accents or letter case, as
 # whole words. Applying to a job is never automatic: these only decide what gets recorded.
 
-# Role: each term is one search on every job site.
+# Role: each term is one search on every job site. Each long term is followed by shorter
+# versions of it, which find postings whose titles are worded differently. A posting found
+# by several terms is recorded only once.
 search_terms = [
-    "desenvolvedor full stack júnior",
-    "desenvolvedor full stack pleno",
-    "desenvolvedor back-end júnior",
-    "desenvolvedor back-end pleno",
-    "fullstack developer",
-    "engenheiro de IA",
-    "AI builder",
-    "automação com IA",
+    "desenvolvedor full stack júnior", "full stack júnior",
+    "desenvolvedor full stack pleno", "full stack pleno",
+    "full stack",
+    "desenvolvedor back-end júnior", "back-end júnior",
+    "desenvolvedor back-end pleno", "back-end pleno",
+    "back-end",
+    "fullstack developer", "fullstack",
+    "engenheiro de IA", "engenheiro IA",
+    "AI builder", "AI engineer",
+    "automação com IA", "automação IA",
 ]
 
 [location]

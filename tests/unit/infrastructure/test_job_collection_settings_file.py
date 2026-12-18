@@ -53,3 +53,9 @@ def test_missing_section_is_an_error_instead_of_an_empty_filter() -> None:
 
 def test_project_settings_file_is_complete() -> None:
     assert read_job_collection_settings().search_terms
+
+
+def test_project_settings_file_has_no_repeated_search_term() -> None:
+    search_terms = read_job_collection_settings().search_terms
+
+    assert len(search_terms) == len(set(search_terms))

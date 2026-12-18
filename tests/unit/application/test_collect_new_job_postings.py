@@ -107,3 +107,24 @@ def test_unavailable_site_is_reported_and_the_other_sites_are_still_collected(
 
     assert report.unavailable_job_site_names == ["unavailable-jobs"]
     assert report.new_matching_job_postings == [back_end_posting]
+
+
+def test_posting_found_by_two_search_terms_is_notified_once(
+    back_end_posting: JobPosting,
+    seen_job_posting_repository: InMemorySeenJobPostingRepository,
+    job_posting_notifier: RecordingJobPostingNotifier,
+) -> None:
+    use_case = CollectNewJobPostings(
+        job_site_collectors=[
+            FakeJobSiteCollector("search for back-end pleno", [back_end_posting]),
+            FakeJobSiteCollector("search for back-end", [back_end_posting]),
+        ],
+        job_filter_rules=RULES_THAT_DROP_SUPPORT_POSTINGS,
+        seen_job_posting_repository=seen_job_posting_repository,
+        job_posting_notifier=job_posting_notifier,
+        current_time_provider=lambda: CURRENT_TIME,
+    )
+
+    use_case.run()
+
+    assert job_posting_notifier.notified_job_postings == [back_end_posting]
