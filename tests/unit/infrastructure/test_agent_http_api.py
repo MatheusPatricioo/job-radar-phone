@@ -1,25 +1,19 @@
 """Runs the real HTTP server on a free local port, over an in-memory SQLite history."""
 
-import json
-import threading
 from collections.abc import Iterator
 from http import HTTPStatus
-from typing import Any
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 
 import pytest
 
 from job_radar_phone.application.review_collected_job_postings import ReviewCollectedJobPostings
 from job_radar_phone.domain.collected_job_posting import AgentDecision, ApplicationStatus
-from job_radar_phone.infrastructure.agent_http_api import build_agent_http_server
 from job_radar_phone.infrastructure.sqlite_job_posting_repository import (
     SqliteJobPostingRepository,
 )
+from tests.agent_api_client import running_agent_api, send_request
 from tests.conftest import CURRENT_TIME, JobPostingFactory
 from tests.fakes import FixedApplicationBaseTextSource
 
-TEST_AGENT_API_KEY = "test-agent-api-key"
 APPLICATION_BASE_TEXT = "Hello {company_name}, I am a back-end developer."
 
 
@@ -33,36 +27,14 @@ def agent_api_address(make_job_posting: JobPostingFactory) -> Iterator[str]:
     job_posting_repository.record_agent_decision(
         "example-jobs:999", AgentDecision(ApplicationStatus.APPLIED, "sent"), CURRENT_TIME
     )
-    agent_http_server = build_agent_http_server(
-        ReviewCollectedJobPostings(
-            job_posting_repository,
-            FixedApplicationBaseTextSource(APPLICATION_BASE_TEXT),
-            lambda: CURRENT_TIME,
-        ),
-        TEST_AGENT_API_KEY,
-        port=0,
+    review = ReviewCollectedJobPostings(
+        job_posting_repository,
+        FixedApplicationBaseTextSource(APPLICATION_BASE_TEXT),
+        lambda: CURRENT_TIME,
     )
-    server_thread = threading.Thread(target=agent_http_server.serve_forever, daemon=True)
-    server_thread.start()
-    yield f"http://127.0.0.1:{agent_http_server.server_address[1]}"
-    agent_http_server.shutdown()
-    agent_http_server.server_close()
+    with running_agent_api(review) as agent_api_address:
+        yield agent_api_address
     job_posting_repository.close()
-
-
-def send_request(
-    url: str, json_body: Any = None, agent_api_key: str = TEST_AGENT_API_KEY
-) -> tuple[int, Any]:
-    request = Request(
-        url,
-        data=None if json_body is None else json.dumps(json_body).encode(),
-        headers={"Authorization": f"Bearer {agent_api_key}"},
-    )
-    try:
-        with urlopen(request, timeout=5) as response:
-            return response.status, json.load(response)
-    except HTTPError as error_response:
-        return error_response.code, json.load(error_response)
 
 
 def test_request_without_the_right_key_is_refused(agent_api_address: str) -> None:
