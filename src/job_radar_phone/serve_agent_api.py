@@ -10,12 +10,12 @@ from pathlib import Path
 from job_radar_phone.application.review_collected_job_postings import ReviewCollectedJobPostings
 from job_radar_phone.infrastructure.agent_http_api import build_agent_http_server
 from job_radar_phone.infrastructure.application_base_text_file import ApplicationBaseTextFile
+from job_radar_phone.infrastructure.secrets_folder import SECRETS_FOLDER
 from job_radar_phone.infrastructure.sqlite_job_posting_repository import (
     SqliteJobPostingRepository,
 )
-from job_radar_phone.infrastructure.telegram_job_posting_notifier import DEFAULT_SECRETS_FOLDER
 
-AGENT_API_KEY_FILE = DEFAULT_SECRETS_FOLDER / "agent_api_key"
+AGENT_API_KEY_FILE = SECRETS_FOLDER / "agent_api_key"
 DEFAULT_AGENT_API_PORT = 8780
 
 

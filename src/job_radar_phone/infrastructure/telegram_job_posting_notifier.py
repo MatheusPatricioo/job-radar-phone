@@ -12,10 +12,10 @@ from typing import Any
 
 from job_radar_phone.application.ports.job_posting_notifier import JobPostingNotificationError
 from job_radar_phone.domain.job_posting import JobPosting
+from job_radar_phone.infrastructure.secrets_folder import SECRETS_FOLDER
 
 TELEGRAM_API_URL = "https://api.telegram.org"
 REQUEST_TIMEOUT_SECONDS = 20
-DEFAULT_SECRETS_FOLDER = Path.home() / ".config" / "job-radar-phone"
 
 TelegramMethodCaller = Callable[[str, dict[str, Any]], dict[str, Any]]
 """Calls one Bot API method, like "sendMessage", with its parameters; returns the JSON answer."""
@@ -70,7 +70,7 @@ class TelegramJobPostingNotifier:
 
     @classmethod
     def from_secrets_folder(
-        cls, secrets_folder: Path = DEFAULT_SECRETS_FOLDER
+        cls, secrets_folder: Path = SECRETS_FOLDER
     ) -> "TelegramJobPostingNotifier":
         """Reads telegram_bot_token and telegram_owner_chat_id from the folder (mode 600)."""
         bot_token = (secrets_folder / "telegram_bot_token").read_text(encoding="utf-8").strip()

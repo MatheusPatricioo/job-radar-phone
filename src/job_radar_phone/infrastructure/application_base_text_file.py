@@ -3,9 +3,9 @@ owner: ~/.config/job-radar-phone/application_base_text.md (mode 600)."""
 
 from pathlib import Path
 
-from job_radar_phone.infrastructure.telegram_job_posting_notifier import DEFAULT_SECRETS_FOLDER
+from job_radar_phone.infrastructure.secrets_folder import SECRETS_FOLDER
 
-DEFAULT_APPLICATION_BASE_TEXT_FILE = DEFAULT_SECRETS_FOLDER / "application_base_text.md"
+DEFAULT_APPLICATION_BASE_TEXT_FILE = SECRETS_FOLDER / "application_base_text.md"
 UNFILLED_SECTION_MARKER = "VAZIA: escreva aqui"
 """Left in each empty section of the template: while one remains, the text is not ready."""
 
