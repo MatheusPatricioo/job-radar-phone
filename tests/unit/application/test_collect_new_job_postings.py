@@ -7,6 +7,7 @@ from job_radar_phone.domain.job_filter_rules import JobFilterRules
 from job_radar_phone.domain.job_posting import JobPosting
 from tests.conftest import CURRENT_TIME, JobPostingFactory
 from tests.fakes import (
+    FailingJobPostingNotifier,
     FakeJobSiteCollector,
     InMemorySeenJobPostingRepository,
     RecordingJobPostingNotifier,
@@ -128,3 +129,21 @@ def test_posting_found_by_two_search_terms_is_notified_once(
     use_case.run()
 
     assert job_posting_notifier.notified_job_postings == [back_end_posting]
+
+
+def test_posting_not_delivered_is_not_remembered_so_the_next_run_retries_it(
+    back_end_posting: JobPosting,
+    seen_job_posting_repository: InMemorySeenJobPostingRepository,
+) -> None:
+    use_case = CollectNewJobPostings(
+        job_site_collectors=[FakeJobSiteCollector("example-jobs", [back_end_posting])],
+        job_filter_rules=RULES_THAT_DROP_SUPPORT_POSTINGS,
+        seen_job_posting_repository=seen_job_posting_repository,
+        job_posting_notifier=FailingJobPostingNotifier(),
+        current_time_provider=lambda: CURRENT_TIME,
+    )
+
+    report = use_case.run()
+
+    assert report.job_postings_not_delivered == [back_end_posting]
+    assert not seen_job_posting_repository.was_already_seen(back_end_posting)

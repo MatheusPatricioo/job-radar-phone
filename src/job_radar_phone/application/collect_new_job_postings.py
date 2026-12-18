@@ -6,7 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from job_radar_phone.application.ports.job_posting_notifier import JobPostingNotifier
+from job_radar_phone.application.ports.job_posting_notifier import (
+    JobPostingNotificationError,
+    JobPostingNotifier,
+)
 from job_radar_phone.application.ports.job_site_collector import (
     JobSiteCollector,
     JobSiteUnavailableError,
@@ -24,6 +27,8 @@ logger = logging.getLogger(__name__)
 class CollectionReport:
     new_matching_job_postings: list[JobPosting] = field(default_factory=list)
     unavailable_job_site_names: list[str] = field(default_factory=list)
+    job_postings_not_delivered: list[JobPosting] = field(default_factory=list)
+    """Not remembered as seen, so the next run tries to deliver them again."""
 
 
 class CollectNewJobPostings:
@@ -53,11 +58,19 @@ class CollectNewJobPostings:
                 continue
             for job_posting in collected_job_postings:
                 if self._is_new_and_matching(job_posting, current_time):
-                    # Remembered before notifying: a failed notification is not sent twice.
-                    self._seen_job_posting_repository.remember_as_seen(job_posting)
-                    self._job_posting_notifier.notify_about_new_job_posting(job_posting)
-                    report.new_matching_job_postings.append(job_posting)
+                    self._notify_then_remember(job_posting, report)
         return report
+
+    def _notify_then_remember(self, job_posting: JobPosting, report: CollectionReport) -> None:
+        """Remembered only once delivered: a failed message is retried, never lost."""
+        try:
+            self._job_posting_notifier.notify_about_new_job_posting(job_posting)
+        except JobPostingNotificationError:
+            logger.warning("Could not deliver %s", job_posting.unique_key, exc_info=True)
+            report.job_postings_not_delivered.append(job_posting)
+            return
+        self._seen_job_posting_repository.remember_as_seen(job_posting)
+        report.new_matching_job_postings.append(job_posting)
 
     def _is_new_and_matching(self, job_posting: JobPosting, current_time: datetime) -> bool:
         return self._job_filter_rules.accepts(

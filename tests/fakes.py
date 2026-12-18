@@ -1,5 +1,6 @@
 """Test doubles for the application ports: no network, no chat, no files."""
 
+from job_radar_phone.application.ports.job_posting_notifier import JobPostingNotificationError
 from job_radar_phone.application.ports.job_site_collector import JobSiteUnavailableError
 from job_radar_phone.domain.job_posting import JobPosting
 
@@ -43,3 +44,10 @@ class RecordingJobPostingNotifier:
 
     def notify_about_new_job_posting(self, job_posting: JobPosting) -> None:
         self.notified_job_postings.append(job_posting)
+
+
+class FailingJobPostingNotifier:
+    """Like a chat that is unreachable: every notification fails."""
+
+    def notify_about_new_job_posting(self, job_posting: JobPosting) -> None:
+        raise JobPostingNotificationError("chat unreachable")
