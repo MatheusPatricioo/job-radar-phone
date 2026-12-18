@@ -1,6 +1,6 @@
 # AI agents that send the day's applications through the agent API, tried in this order:
 # when one is out of tokens, rate limited, not installed, too slow or fails, the next one is
-# called. Nothing runs them yet: the owner still picks the agents and the round's schedule.
+# called. Nothing runs them yet: the round's schedule is still to be chosen.
 # Each command reads the round's instructions from stdin.
 
 round_timeout_in_minutes = 30
@@ -8,3 +8,11 @@ round_timeout_in_minutes = 30
 [[agents]]
 name = "claude"
 command = ["claude", "--print"]
+
+# To add an agent, copy the block below without the leading "# " and fill it in. The order
+# of the [[agents]] blocks in this file is the order they are tried in: put the block
+# above "claude" to try the new agent first, or below it to use it as a fallback.
+#
+# [[agents]]
+# name = "new-agent"                              # shown in the logs
+# command = ["new-agent-cli", "--non-interactive"] # must read the instructions from stdin
