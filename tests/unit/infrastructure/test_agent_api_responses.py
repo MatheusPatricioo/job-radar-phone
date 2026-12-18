@@ -6,7 +6,6 @@ from job_radar_phone.application.review_collected_job_postings import AgentBrief
 from job_radar_phone.domain.collected_job_posting import CollectedJobPosting
 from job_radar_phone.infrastructure.agent_api_responses import (
     AgentBriefResponse,
-    JobPostingSummaryResponse,
 )
 
 
@@ -44,11 +43,3 @@ def test_brief_answers_only_what_applying_needs(
         "possible_duplicates",
         "application_text",
     }
-
-
-def test_summary_writes_dates_as_iso_text(collected_job_posting: CollectedJobPosting) -> None:
-    summary_json = JobPostingSummaryResponse.from_collected_job_posting(
-        collected_job_posting
-    ).as_json()
-
-    assert summary_json["first_seen_at"] == "2026-12-18T11:00:00+00:00"

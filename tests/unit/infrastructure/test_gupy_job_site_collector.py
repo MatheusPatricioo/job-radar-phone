@@ -102,3 +102,18 @@ def test_city_is_kept_for_the_location_filter(
 def test_fetching_a_url_that_is_not_https_is_refused() -> None:
     with pytest.raises(ValueError, match="https"):
         fetch_json_over_https("file:///etc/passwd")
+
+
+def test_next_page_is_fetched_while_the_site_has_more_postings(
+    sample_gupy_answer: dict[str, Any],
+) -> None:
+    first_job, second_job = sample_gupy_answer["data"]
+    pages = iter(
+        [
+            {"data": [first_job], "pagination": {"total": 2}},
+            {"data": [second_job], "pagination": {"total": 2}},
+        ]
+    )
+    collector = GupyJobSiteCollector("php", fetch_json=lambda url: next(pages))
+
+    assert len(collector.collect_job_postings()) == 2

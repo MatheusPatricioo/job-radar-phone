@@ -16,7 +16,11 @@ from job_radar_phone.domain.collected_job_posting import (
     PossibleDuplicate,
 )
 from tests.conftest import CURRENT_TIME
-from tests.fakes import FixedApplicationBaseTextSource, InMemoryCollectedJobPostingRepository
+from tests.fakes import (
+    FixedApplicationBaseTextSource,
+    InMemoryCollectedJobPostingRepository,
+    RepositoryThatRefusesEveryDecision,
+)
 
 APPLICATION_BASE_TEXT = "Hello {company_name}, I am a back-end developer."
 
@@ -150,3 +154,16 @@ def test_base_text_not_written_yet_fails(
 ) -> None:
     with pytest.raises(ApplicationBaseTextNotSetUpError):
         review_without_base_text.get_application_base_text()
+
+
+def test_decision_refused_by_the_repository_is_reported_as_already_applied(
+    pending_job_posting: CollectedJobPosting,
+) -> None:
+    """Another run applied between the check and the write: the repository's guard wins."""
+    review = ReviewCollectedJobPostings(
+        RepositoryThatRefusesEveryDecision([pending_job_posting]),
+        FixedApplicationBaseTextSource(APPLICATION_BASE_TEXT),
+    )
+
+    with pytest.raises(AlreadyAppliedError):
+        review.record_agent_decision("example-jobs:1001", AgentDecision(ApplicationStatus.APPLIED))

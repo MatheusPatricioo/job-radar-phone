@@ -135,6 +135,16 @@ def test_list_keeps_postings_collected_after_a_local_time(
     assert [posting.unique_key for posting in collected_postings] == ["gupy:1"]
 
 
+def test_list_keeps_postings_collected_exactly_at_the_given_time(
+    repository_made_before_the_agent_api: SqliteJobPostingRepository,
+) -> None:
+    collected_postings = repository_made_before_the_agent_api.list_collected_job_postings(
+        None, collected_since=datetime.fromisoformat("2026-12-17T08:00:00-03:00")
+    )
+
+    assert [posting.unique_key for posting in collected_postings] == ["gupy:1"]
+
+
 def test_list_leaves_out_postings_collected_before_a_local_time(
     repository_made_before_the_agent_api: SqliteJobPostingRepository,
 ) -> None:

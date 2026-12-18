@@ -39,6 +39,12 @@ def test_on_site_posting_in_another_metropolitan_city_is_accepted(
     assert rules.accepts(make_job_posting(city="Contagem"), CURRENT_TIME)
 
 
+def test_city_with_surrounding_spaces_is_still_accepted(
+    rules: JobFilterRules, make_job_posting: JobPostingFactory
+) -> None:
+    assert rules.accepts(make_job_posting(city=" Contagem "), CURRENT_TIME)
+
+
 def test_on_site_posting_outside_the_accepted_cities_is_rejected(
     rules: JobFilterRules, make_job_posting: JobPostingFactory
 ) -> None:

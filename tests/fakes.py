@@ -144,3 +144,12 @@ class CrashingApplicationSendingAgent:
 
     def run_application_round(self) -> None:
         raise RuntimeError("adapter bug")
+
+
+class RepositoryThatRefusesEveryDecision(InMemoryCollectedJobPostingRepository):
+    """Like a posting applied to by another run between the check and the write."""
+
+    def record_agent_decision(
+        self, unique_key: str, agent_decision: AgentDecision, decided_at: datetime
+    ) -> bool:
+        return False

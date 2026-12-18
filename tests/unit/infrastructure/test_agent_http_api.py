@@ -7,6 +7,10 @@ import pytest
 
 from job_radar_phone.application.review_collected_job_postings import ReviewCollectedJobPostings
 from job_radar_phone.domain.collected_job_posting import AgentDecision, ApplicationStatus
+from job_radar_phone.infrastructure.agent_http_api import (
+    MAXIMUM_REQUEST_BODY_BYTES,
+    build_agent_http_server,
+)
 from job_radar_phone.infrastructure.sqlite_job_posting_repository import (
     SqliteJobPostingRepository,
 )
@@ -18,23 +22,37 @@ APPLICATION_BASE_TEXT = "Hello {company_name}, I am a back-end developer."
 
 
 @pytest.fixture
-def agent_api_address(make_job_posting: JobPostingFactory) -> Iterator[str]:
-    """Behind a running server: example-jobs:1001 pending, and the same job re-posted as
-    example-jobs:999, already applied to."""
-    job_posting_repository = SqliteJobPostingRepository(":memory:")
-    job_posting_repository.remember_as_seen(make_job_posting())
-    job_posting_repository.remember_as_seen(make_job_posting(id_on_source_site="999"))
-    job_posting_repository.record_agent_decision(
+def job_posting_repository(
+    make_job_posting: JobPostingFactory,
+) -> Iterator[SqliteJobPostingRepository]:
+    """example-jobs:1001 pending, and the same job re-posted as example-jobs:999, already
+    applied to."""
+    in_memory_repository = SqliteJobPostingRepository(":memory:")
+    in_memory_repository.remember_as_seen(make_job_posting())
+    in_memory_repository.remember_as_seen(make_job_posting(id_on_source_site="999"))
+    in_memory_repository.record_agent_decision(
         "example-jobs:999", AgentDecision(ApplicationStatus.APPLIED, "sent"), CURRENT_TIME
     )
-    review = ReviewCollectedJobPostings(
+    yield in_memory_repository
+    in_memory_repository.close()
+
+
+def review_with_base_text(
+    job_posting_repository: SqliteJobPostingRepository, application_base_text: str
+) -> ReviewCollectedJobPostings:
+    return ReviewCollectedJobPostings(
         job_posting_repository,
-        FixedApplicationBaseTextSource(APPLICATION_BASE_TEXT),
+        FixedApplicationBaseTextSource(application_base_text),
         lambda: CURRENT_TIME,
     )
-    with running_agent_api(review) as agent_api_address:
+
+
+@pytest.fixture
+def agent_api_address(job_posting_repository: SqliteJobPostingRepository) -> Iterator[str]:
+    with running_agent_api(
+        review_with_base_text(job_posting_repository, APPLICATION_BASE_TEXT)
+    ) as agent_api_address:
         yield agent_api_address
-    job_posting_repository.close()
 
 
 def test_request_without_the_right_key_is_refused(agent_api_address: str) -> None:
@@ -103,12 +121,22 @@ def test_decision_without_a_status_is_a_bad_request(agent_api_address: str) -> N
     assert http_status == HTTPStatus.BAD_REQUEST
 
 
-def test_applying_again_is_a_conflict(agent_api_address: str) -> None:
+def test_decision_with_a_note_that_is_not_text_is_a_bad_request(agent_api_address: str) -> None:
     http_status, _ = send_request(
-        f"{agent_api_address}/job-postings/example-jobs:999/decision", {"status": "applied"}
+        f"{agent_api_address}/job-postings/example-jobs:1001/decision",
+        {"status": "applied", "note": 5},
     )
 
-    assert http_status == HTTPStatus.CONFLICT
+    assert http_status == HTTPStatus.BAD_REQUEST
+
+
+def test_decision_body_over_the_size_limit_is_refused(agent_api_address: str) -> None:
+    http_status, _ = send_request(
+        f"{agent_api_address}/job-postings/example-jobs:1001/decision",
+        {"status": "applied", "note": "x" * MAXIMUM_REQUEST_BODY_BYTES},
+    )
+
+    assert http_status == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
 
 
 def test_agent_brief_has_the_base_text_and_the_applied_duplicate(agent_api_address: str) -> None:
@@ -129,3 +157,25 @@ def test_base_text_is_served(agent_api_address: str) -> None:
     _, response_fields = send_request(f"{agent_api_address}/application-base-text")
 
     assert response_fields == {"application_base_text": APPLICATION_BASE_TEXT}
+
+
+def test_brief_with_a_placeholder_the_posting_cannot_fill_is_unprocessable(
+    job_posting_repository: SqliteJobPostingRepository,
+) -> None:
+    review = review_with_base_text(job_posting_repository, "Hello {recruiter_name}")
+
+    with running_agent_api(review) as agent_api_address:
+        http_status, _ = send_request(
+            f"{agent_api_address}/job-postings/example-jobs:1001/agent-brief"
+        )
+
+    assert http_status == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_server_without_an_api_key_is_refused(
+    job_posting_repository: SqliteJobPostingRepository,
+) -> None:
+    with pytest.raises(ValueError):
+        build_agent_http_server(
+            review_with_base_text(job_posting_repository, APPLICATION_BASE_TEXT), "", port=0
+        )
