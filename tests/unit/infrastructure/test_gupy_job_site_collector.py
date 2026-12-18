@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -81,3 +82,17 @@ def test_answer_in_an_unknown_shape_is_reported_as_unavailable_site() -> None:
 
     with pytest.raises(JobSiteUnavailableError):
         collector.collect_job_postings()
+
+
+def test_publication_date_is_read_with_its_time_zone(
+    collected_job_postings: list[JobPosting], sample_gupy_answer: dict[str, Any]
+) -> None:
+    expected_published_at = datetime.fromisoformat(sample_gupy_answer["data"][0]["publishedDate"])
+
+    assert collected_job_postings[0].published_at == expected_published_at
+
+
+def test_city_is_kept_for_the_location_filter(
+    collected_job_postings: list[JobPosting], sample_gupy_answer: dict[str, Any]
+) -> None:
+    assert collected_job_postings[0].city == sample_gupy_answer["data"][0]["city"]

@@ -5,6 +5,7 @@ import json
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from job_radar_phone.application.ports.job_site_collector import JobSiteUnavailableError
@@ -73,4 +74,13 @@ class GupyJobSiteCollector:
             url=gupy_job["jobUrl"],
             description=gupy_job.get("description") or "",
             is_remote=workplace_type == "remote",
+            city=gupy_job.get("city") or "",
+            published_at=_published_at_from(gupy_job.get("publishedDate")),
         )
+
+
+def _published_at_from(gupy_published_date: str | None) -> datetime | None:
+    """Gupy sends ISO 8601 in UTC, like "2026-12-11T12:30:44.381Z"."""
+    if not gupy_published_date:
+        return None
+    return datetime.fromisoformat(gupy_published_date)

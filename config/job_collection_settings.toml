@@ -1,0 +1,43 @@
+# What the bot collects and keeps. Words are compared without accents or letter case, as
+# whole words. Applying to a job is never automatic: these only decide what gets recorded.
+
+# Role: each term is one search on every job site.
+search_terms = [
+    "desenvolvedor full stack júnior",
+    "desenvolvedor full stack pleno",
+    "desenvolvedor back-end júnior",
+    "desenvolvedor back-end pleno",
+    "fullstack developer",
+    "engenheiro de IA",
+    "AI builder",
+    "automação com IA",
+]
+
+[location]
+# Remote postings are always kept. On-site or hybrid ones only in Belo Horizonte and the
+# rest of the metropolitan area (Grande BH, the 34 municipalities of the RMBH).
+cities_accepted_for_on_site_or_hybrid_work = [
+    "Belo Horizonte", "Baldim", "Betim", "Brumadinho", "Caeté", "Capim Branco", "Confins",
+    "Contagem", "Esmeraldas", "Florestal", "Ibirité", "Igarapé", "Itaguara", "Itatiaiuçu",
+    "Jaboticatubas", "Juatuba", "Lagoa Santa", "Mário Campos", "Mateus Leme", "Matozinhos",
+    "Nova Lima", "Nova União", "Pedro Leopoldo", "Raposos", "Ribeirão das Neves", "Rio Acima",
+    "Rio Manso", "Sabará", "Santa Luzia", "São Joaquim de Bicas", "São José da Lapa",
+    "Sarzedo", "Taquaraçu de Minas", "Vespasiano",
+]
+
+[recency]
+# Ideally the last 24 hours; postings up to 3 days old are still kept.
+maximum_posting_age_in_hours = 72
+
+[exclusions]
+title_words = [
+    "sênior", "sr", "especialista", "staff", "lead", "suporte", "estágio não remunerado",
+]
+company_names = ["For People"]
+
+[front_end_only]
+# A title with a front-end word is dropped, unless it also has a full stack or back-end word.
+front_end_title_words = ["front-end", "frontend", "front end"]
+full_stack_or_back_end_title_words = [
+    "full stack", "fullstack", "full-stack", "back-end", "backend", "back end",
+]

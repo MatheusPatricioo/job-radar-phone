@@ -1,9 +1,11 @@
+from datetime import timedelta
+
 import pytest
 
 from job_radar_phone.application.collect_new_job_postings import CollectNewJobPostings
 from job_radar_phone.domain.job_filter_rules import JobFilterRules
 from job_radar_phone.domain.job_posting import JobPosting
-from tests.conftest import JobPostingFactory
+from tests.conftest import CURRENT_TIME, JobPostingFactory
 from tests.fakes import (
     FakeJobSiteCollector,
     InMemorySeenJobPostingRepository,
@@ -11,19 +13,21 @@ from tests.fakes import (
     UnavailableJobSiteCollector,
 )
 
-PYTHON_ONLY_RULES = JobFilterRules(keywords_of_which_one_is_required=("python",))
+RULES_THAT_DROP_SUPPORT_POSTINGS = JobFilterRules(
+    cities_accepted_for_on_site_or_hybrid_work=("Belo Horizonte",),
+    maximum_posting_age=timedelta(hours=72),
+    title_words_that_exclude_the_posting=("suporte",),
+)
 
 
 @pytest.fixture
-def python_posting(make_job_posting: JobPostingFactory) -> JobPosting:
-    return make_job_posting(id_on_source_site="python-1")
+def back_end_posting(make_job_posting: JobPostingFactory) -> JobPosting:
+    return make_job_posting(id_on_source_site="back-end-1")
 
 
 @pytest.fixture
-def php_posting(make_job_posting: JobPostingFactory) -> JobPosting:
-    return make_job_posting(
-        id_on_source_site="php-1", title="PHP Developer", description="Laravel and MySQL."
-    )
+def support_posting(make_job_posting: JobPostingFactory) -> JobPosting:
+    return make_job_posting(id_on_source_site="support-1", title="Analista de Suporte")
 
 
 @pytest.fixture
@@ -43,38 +47,39 @@ def build_use_case(
 ) -> CollectNewJobPostings:
     return CollectNewJobPostings(
         job_site_collectors=[FakeJobSiteCollector("example-jobs", job_postings_listed_on_site)],
-        job_filter_rules=PYTHON_ONLY_RULES,
+        job_filter_rules=RULES_THAT_DROP_SUPPORT_POSTINGS,
         seen_job_posting_repository=seen_job_posting_repository,
         job_posting_notifier=job_posting_notifier,
+        current_time_provider=lambda: CURRENT_TIME,
     )
 
 
 def test_new_matching_posting_is_notified(
-    python_posting: JobPosting,
+    back_end_posting: JobPosting,
     seen_job_posting_repository: InMemorySeenJobPostingRepository,
     job_posting_notifier: RecordingJobPostingNotifier,
 ) -> None:
-    build_use_case([python_posting], seen_job_posting_repository, job_posting_notifier).run()
+    build_use_case([back_end_posting], seen_job_posting_repository, job_posting_notifier).run()
 
-    assert job_posting_notifier.notified_job_postings == [python_posting]
+    assert job_posting_notifier.notified_job_postings == [back_end_posting]
 
 
 def test_posting_rejected_by_the_filter_rules_is_not_notified(
-    php_posting: JobPosting,
+    support_posting: JobPosting,
     seen_job_posting_repository: InMemorySeenJobPostingRepository,
     job_posting_notifier: RecordingJobPostingNotifier,
 ) -> None:
-    build_use_case([php_posting], seen_job_posting_repository, job_posting_notifier).run()
+    build_use_case([support_posting], seen_job_posting_repository, job_posting_notifier).run()
 
     assert job_posting_notifier.notified_job_postings == []
 
 
 def test_posting_seen_in_an_earlier_run_is_not_notified_again(
-    python_posting: JobPosting,
+    back_end_posting: JobPosting,
     seen_job_posting_repository: InMemorySeenJobPostingRepository,
     job_posting_notifier: RecordingJobPostingNotifier,
 ) -> None:
-    use_case = build_use_case([python_posting], seen_job_posting_repository, job_posting_notifier)
+    use_case = build_use_case([back_end_posting], seen_job_posting_repository, job_posting_notifier)
     use_case.run()
 
     second_run_report = use_case.run()
@@ -83,21 +88,22 @@ def test_posting_seen_in_an_earlier_run_is_not_notified_again(
 
 
 def test_unavailable_site_is_reported_and_the_other_sites_are_still_collected(
-    python_posting: JobPosting,
+    back_end_posting: JobPosting,
     seen_job_posting_repository: InMemorySeenJobPostingRepository,
     job_posting_notifier: RecordingJobPostingNotifier,
 ) -> None:
     use_case = CollectNewJobPostings(
         job_site_collectors=[
             UnavailableJobSiteCollector(),
-            FakeJobSiteCollector("example-jobs", [python_posting]),
+            FakeJobSiteCollector("example-jobs", [back_end_posting]),
         ],
-        job_filter_rules=PYTHON_ONLY_RULES,
+        job_filter_rules=RULES_THAT_DROP_SUPPORT_POSTINGS,
         seen_job_posting_repository=seen_job_posting_repository,
         job_posting_notifier=job_posting_notifier,
+        current_time_provider=lambda: CURRENT_TIME,
     )
 
     report = use_case.run()
 
     assert report.unavailable_job_site_names == ["unavailable-jobs"]
-    assert report.new_matching_job_postings == [python_posting]
+    assert report.new_matching_job_postings == [back_end_posting]
