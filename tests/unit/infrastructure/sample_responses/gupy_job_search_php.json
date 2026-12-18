@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "id": 12977184,
+      "name": "Full-Stack PHP e Vue.js Sênior (Produtos Financeiros) | Híbrido- BH",
+      "careerPageName": "Novas oportunidades na Onfly!",
+      "city": "Belo Horizonte",
+      "state": "Minas Gerais",
+      "workplaceType": "hybrid",
+      "jobUrl": "https://onfly.gupy.io/job/eyJqb2JJZCI6MTI5NzcxODQsInNvdXJjZSI6Imd1cHlfcG9ydGFsIn0=?jobBoardSource=gupy_portal",
+      "publishedDate": "2026-12-11T12:30:44.381Z",
+      "description": "Viagens a trabalho não precisam dar trabalho. Essa convicção é o que nos move,e tecnologia é o que nos permite transformá-la em realidade para quem viaja e para"
+    },
+    {
+      "id": 9186940,
+      "name": "Banco de Talentos | Desenvolvedor Backend Sênior (PHP/Node)",
+      "careerPageName": "VENHA SER #SANGUELARANJA 🧡🚀",
+      "city": "",
+      "state": "",
+      "workplaceType": "remote",
+      "jobUrl": "https://fcamara.gupy.io/job/eyJqb2JJZCI6OTE4Njk0MCwic291cmNlIjoiZ3VweV9wb3J0YWwifQ==?jobBoardSource=gupy_portal",
+      "publishedDate": "2025-05-19T13:54:17.169Z",
+      "description": "A FCamara é uma consultoria de tecnologia que atua em diversos segmentos do mercado, como varejo, saúde, financeiro, mobilidade, entre outros. Trabalhamos lado "
+    }
+  ],
+  "pagination": {
+    "total": 2,
+    "limit": 10,
+    "offset": 0
+  }
+}
