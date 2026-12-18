@@ -9,6 +9,7 @@ from job_radar_phone.application.ports.job_site_collector import JobSiteUnavaila
 from job_radar_phone.domain.job_posting import JobPosting
 from job_radar_phone.infrastructure.job_site_collectors.gupy_job_site_collector import (
     GupyJobSiteCollector,
+    fetch_json_over_https,
 )
 
 SAMPLE_RESPONSE_PATH = Path(__file__).parent / "sample_responses" / "gupy_job_search_php.json"
@@ -96,3 +97,8 @@ def test_city_is_kept_for_the_location_filter(
     collected_job_postings: list[JobPosting], sample_gupy_answer: dict[str, Any]
 ) -> None:
     assert collected_job_postings[0].city == sample_gupy_answer["data"][0]["city"]
+
+
+def test_fetching_a_url_that_is_not_https_is_refused() -> None:
+    with pytest.raises(ValueError, match="https"):
+        fetch_json_over_https("file:///etc/passwd")

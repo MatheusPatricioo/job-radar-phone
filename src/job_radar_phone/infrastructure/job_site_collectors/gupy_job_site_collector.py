@@ -23,8 +23,14 @@ JsonFetcher = Callable[[str], Any]
 
 
 def fetch_json_over_https(url: str) -> Any:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+    if not url.startswith("https://"):
+        raise ValueError("only https URLs are fetched")
+    request = urllib.request.Request(  # noqa: S310 - the scheme is checked above
+        url, headers={"User-Agent": USER_AGENT}
+    )
+    with urllib.request.urlopen(  # noqa: S310 - the scheme is checked above
+        request, timeout=REQUEST_TIMEOUT_SECONDS
+    ) as response:
         return json.load(response)
 
 

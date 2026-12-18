@@ -23,13 +23,15 @@ TelegramMethodCaller = Callable[[str, dict[str, Any]], dict[str, Any]]
 
 def telegram_method_caller_for(bot_token: str) -> TelegramMethodCaller:
     def call_telegram_method(method_name: str, parameters: dict[str, Any]) -> dict[str, Any]:
-        request = urllib.request.Request(
+        request = urllib.request.Request(  # noqa: S310 - fixed https TELEGRAM_API_URL
             f"{TELEGRAM_API_URL}/bot{bot_token}/{method_name}",
             data=json.dumps(parameters).encode("utf-8"),
             headers={"Content-Type": "application/json"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+            with urllib.request.urlopen(  # noqa: S310 - fixed https TELEGRAM_API_URL
+                request, timeout=REQUEST_TIMEOUT_SECONDS
+            ) as response:
                 answer: dict[str, Any] = json.load(response)
         except urllib.error.HTTPError as refused_request:
             # The exception text would carry the URL, and the URL carries the token.
