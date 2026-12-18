@@ -1,18 +1,24 @@
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
 
 from job_radar_phone.application.review_collected_job_postings import (
+    ApplicationBaseTextNotSetUpError,
     CollectedJobPostingNotFoundError,
     ReviewCollectedJobPostings,
 )
 from job_radar_phone.domain.collected_job_posting import (
     AgentDecision,
+    AlreadyAppliedError,
     ApplicationStatus,
     CollectedJobPosting,
+    PossibleDuplicate,
 )
 from tests.conftest import CURRENT_TIME
-from tests.fakes import InMemoryCollectedJobPostingRepository
+from tests.fakes import FixedApplicationBaseTextSource, InMemoryCollectedJobPostingRepository
+
+APPLICATION_BASE_TEXT = "Hello, I am a back-end developer."
 
 
 @pytest.fixture
@@ -31,17 +37,54 @@ def pending_job_posting() -> CollectedJobPosting:
 
 
 @pytest.fixture
-def review(pending_job_posting: CollectedJobPosting) -> ReviewCollectedJobPostings:
+def applied_job_posting(pending_job_posting: CollectedJobPosting) -> CollectedJobPosting:
+    """The same job re-posted under another key, already applied to."""
+    return replace(
+        pending_job_posting,
+        unique_key="example-jobs:999",
+        title="Desenvolvedor back end - Pleno",
+        application_status=ApplicationStatus.APPLIED,
+        agent_note="sent the resume",
+    )
+
+
+@pytest.fixture
+def repository(
+    pending_job_posting: CollectedJobPosting, applied_job_posting: CollectedJobPosting
+) -> InMemoryCollectedJobPostingRepository:
+    return InMemoryCollectedJobPostingRepository([pending_job_posting, applied_job_posting])
+
+
+@pytest.fixture
+def review(repository: InMemoryCollectedJobPostingRepository) -> ReviewCollectedJobPostings:
     return ReviewCollectedJobPostings(
-        InMemoryCollectedJobPostingRepository([pending_job_posting]),
+        repository,
+        FixedApplicationBaseTextSource(APPLICATION_BASE_TEXT),
         current_time_provider=lambda: CURRENT_TIME,
     )
 
 
-def test_get_returns_the_posting_with_that_key(
-    review: ReviewCollectedJobPostings, pending_job_posting: CollectedJobPosting
+@pytest.fixture
+def review_without_base_text(
+    repository: InMemoryCollectedJobPostingRepository,
+) -> ReviewCollectedJobPostings:
+    return ReviewCollectedJobPostings(repository, FixedApplicationBaseTextSource(None))
+
+
+def test_get_returns_the_posting_with_that_key(review: ReviewCollectedJobPostings) -> None:
+    assert review.get_collected_job_posting("example-jobs:1001").title == (
+        "Desenvolvedor Back-end Pleno"
+    )
+
+
+def test_posting_shows_the_same_job_already_applied_to_under_another_key(
+    review: ReviewCollectedJobPostings,
 ) -> None:
-    assert review.get_collected_job_posting("example-jobs:1001") == pending_job_posting
+    collected_job_posting = review.get_collected_job_posting("example-jobs:1001")
+
+    assert collected_job_posting.possible_duplicates == [
+        PossibleDuplicate("example-jobs:999", ApplicationStatus.APPLIED)
+    ]
 
 
 def test_get_of_an_unknown_key_fails(review: ReviewCollectedJobPostings) -> None:
@@ -72,3 +115,38 @@ def test_list_by_status_leaves_out_decided_postings(review: ReviewCollectedJobPo
     review.record_agent_decision("example-jobs:1001", AgentDecision(ApplicationStatus.SKIPPED))
 
     assert review.list_collected_job_postings(ApplicationStatus.PENDING) == []
+
+
+def test_list_shows_only_pending_postings_by_default(review: ReviewCollectedJobPostings) -> None:
+    listed_keys = [posting.unique_key for posting in review.list_collected_job_postings()]
+
+    assert listed_keys == ["example-jobs:1001"]
+
+
+def test_applying_again_fails_and_changes_nothing(
+    review: ReviewCollectedJobPostings,
+    repository: InMemoryCollectedJobPostingRepository,
+    applied_job_posting: CollectedJobPosting,
+) -> None:
+    with pytest.raises(AlreadyAppliedError):
+        review.record_agent_decision(
+            "example-jobs:999", AgentDecision(ApplicationStatus.APPLIED, "again")
+        )
+
+    assert repository.collected_job_postings_by_key["example-jobs:999"] == applied_job_posting
+
+
+def test_agent_brief_brings_the_posting_and_the_base_text(
+    review: ReviewCollectedJobPostings,
+) -> None:
+    agent_brief = review.get_agent_brief("example-jobs:1001")
+
+    assert agent_brief.collected_job_posting.unique_key == "example-jobs:1001"
+    assert agent_brief.application_base_text == APPLICATION_BASE_TEXT
+
+
+def test_base_text_not_written_yet_fails(
+    review_without_base_text: ReviewCollectedJobPostings,
+) -> None:
+    with pytest.raises(ApplicationBaseTextNotSetUpError):
+        review_without_base_text.get_application_base_text()

@@ -2,7 +2,9 @@
 
     GET  /job-postings?status=pending&collected_since=2026-12-18T00:00:00-03:00
     GET  /job-postings/{unique_key}
+    GET  /job-postings/{unique_key}/agent-brief
     POST /job-postings/{unique_key}/decision   {"status": "applied", "note": "..."}
+    GET  /application-base-text
 
 Every request needs "Authorization: Bearer <agent API key>". The server listens on
 127.0.0.1 only: the agent reaches it through an SSH tunnel, never over the network."""
@@ -12,18 +14,20 @@ import json
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
-from enum import Enum
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 from urllib.parse import SplitResult, parse_qs, unquote, urlsplit
 
 from job_radar_phone.application.review_collected_job_postings import (
+    AgentBrief,
+    ApplicationBaseTextNotSetUpError,
     CollectedJobPostingNotFoundError,
     ReviewCollectedJobPostings,
 )
 from job_radar_phone.domain.collected_job_posting import (
     AgentDecision,
+    AlreadyAppliedError,
     ApplicationStatus,
     CollectedJobPosting,
     InvalidAgentDecisionError,
@@ -32,6 +36,15 @@ from job_radar_phone.domain.collected_job_posting import (
 LOOPBACK_HOST = "127.0.0.1"
 JOB_POSTINGS_PATH = "/job-postings"
 DECISION_PATH_SUFFIX = "/decision"
+AGENT_BRIEF_PATH_SUFFIX = "/agent-brief"
+APPLICATION_BASE_TEXT_PATH = "/application-base-text"
+EVERY_STATUS_FILTER = "all"
+FIELDS_LEFT_OUT_OF_THE_AGENT_BRIEF = (
+    "source_site_name",
+    "first_seen_at",
+    "agent_note",
+    "status_updated_at",
+)
 MAXIMUM_REQUEST_BODY_BYTES = 10_000
 
 
@@ -49,15 +62,19 @@ def collected_job_posting_as_json(
     if not include_description:
         del fields["description"]
     return {
-        field_name: (
-            field_value.isoformat()
-            if isinstance(field_value, datetime)
-            else field_value.value
-            if isinstance(field_value, Enum)
-            else field_value
-        )
+        field_name: field_value.isoformat() if isinstance(field_value, datetime) else field_value
         for field_name, field_value in fields.items()
     }
+
+
+def agent_brief_as_json(agent_brief: AgentBrief) -> dict[str, Any]:
+    """Only what applying needs, so the agent spends fewer tokens."""
+    fields = collected_job_posting_as_json(
+        agent_brief.collected_job_posting, include_description=True
+    )
+    for field_name in FIELDS_LEFT_OUT_OF_THE_AGENT_BRIEF:
+        del fields[field_name]
+    return {**fields, "application_base_text": agent_brief.application_base_text}
 
 
 def _application_status_from_text(status_text: str) -> ApplicationStatus:
@@ -113,6 +130,16 @@ class _AgentApiRequestHandler(BaseHTTPRequestHandler):
             http_status, response_fields = request_error.http_status, {"error": str(request_error)}
         except CollectedJobPostingNotFoundError:
             http_status, response_fields = HTTPStatus.NOT_FOUND, {"error": "no such job posting"}
+        except ApplicationBaseTextNotSetUpError:
+            http_status, response_fields = (
+                HTTPStatus.NOT_FOUND,
+                {"error": "the owner has not written the base application text yet"},
+            )
+        except AlreadyAppliedError:
+            http_status, response_fields = (
+                HTTPStatus.CONFLICT,
+                {"error": "already applied to this posting: nothing was changed"},
+            )
         response_body = json.dumps(response_fields, ensure_ascii=False).encode("utf-8")
         self.send_response(http_status)
         if http_status == HTTPStatus.UNAUTHORIZED:
@@ -131,6 +158,17 @@ class _AgentApiRequestHandler(BaseHTTPRequestHandler):
     def _handle_get(self, request_url: SplitResult) -> tuple[HTTPStatus, Any]:
         if request_url.path == JOB_POSTINGS_PATH:
             return HTTPStatus.OK, self._list_job_postings(parse_qs(request_url.query))
+        if request_url.path == APPLICATION_BASE_TEXT_PATH:
+            return HTTPStatus.OK, {
+                "application_base_text": (
+                    self.review_collected_job_postings.get_application_base_text()
+                )
+            }
+        if request_url.path.endswith(AGENT_BRIEF_PATH_SUFFIX):
+            unique_key = self._unique_key_in(request_url.path, AGENT_BRIEF_PATH_SUFFIX)
+            return HTTPStatus.OK, agent_brief_as_json(
+                self.review_collected_job_postings.get_agent_brief(unique_key)
+            )
         unique_key = self._unique_key_in(request_url.path, path_suffix="")
         collected_job_posting = self.review_collected_job_postings.get_collected_job_posting(
             unique_key
@@ -140,11 +178,14 @@ class _AgentApiRequestHandler(BaseHTTPRequestHandler):
         )
 
     def _list_job_postings(self, query_parameters: dict[str, list[str]]) -> dict[str, Any]:
-        status_texts = query_parameters.get("status")
+        """Pending postings by default; status=all lists every status."""
+        status_text = query_parameters.get("status", [ApplicationStatus.PENDING])[0]
         collected_since_texts = query_parameters.get("collected_since")
         collected_job_postings = self.review_collected_job_postings.list_collected_job_postings(
             application_status=(
-                _application_status_from_text(status_texts[0]) if status_texts else None
+                None
+                if status_text == EVERY_STATUS_FILTER
+                else _application_status_from_text(status_text)
             ),
             collected_since=(
                 _moment_from_text(collected_since_texts[0]) if collected_since_texts else None

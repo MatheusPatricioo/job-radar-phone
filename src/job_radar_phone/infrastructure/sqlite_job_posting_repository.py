@@ -150,12 +150,13 @@ class SqliteJobPostingRepository:
             cursor = self._connection.execute(
                 "UPDATE seen_job_postings"
                 " SET application_status = ?, agent_note = ?, status_updated_at = ?"
-                " WHERE unique_key = ?",
+                " WHERE unique_key = ? AND application_status != ?",
                 (
                     agent_decision.application_status,
                     agent_decision.note,
                     _as_sqlite_timestamp(decided_at),
                     unique_key,
+                    ApplicationStatus.APPLIED,
                 ),
             )
         return cursor.rowcount == 1

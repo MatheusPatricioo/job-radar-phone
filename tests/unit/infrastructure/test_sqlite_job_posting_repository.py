@@ -153,3 +153,21 @@ def test_old_database_keeps_its_postings_as_pending(
     assert old_job_posting is not None
     assert old_job_posting.application_status == ApplicationStatus.PENDING
     assert old_job_posting.first_seen_at == datetime(2026, 12, 17, 11, 0, tzinfo=UTC)
+
+
+def test_decision_about_an_applied_posting_is_not_recorded(
+    repository: SqliteJobPostingRepository, make_job_posting: JobPostingFactory
+) -> None:
+    repository.remember_as_seen(make_job_posting())
+    repository.record_agent_decision(
+        "example-jobs:1001", AgentDecision(ApplicationStatus.APPLIED, "sent"), CURRENT_TIME
+    )
+
+    was_recorded = repository.record_agent_decision(
+        "example-jobs:1001", AgentDecision(ApplicationStatus.SKIPPED, "changed"), CURRENT_TIME
+    )
+
+    applied_job_posting = repository.find_collected_job_posting("example-jobs:1001")
+    assert not was_recorded
+    assert applied_job_posting is not None
+    assert applied_job_posting.agent_note == "sent"

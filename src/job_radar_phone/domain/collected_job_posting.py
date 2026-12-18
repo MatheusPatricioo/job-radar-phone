@@ -1,9 +1,12 @@
 """A job posting the collector kept, and what the owner's AI agent decided to do with it.
 The bot only collects; applying is the agent's job, and it records each decision here."""
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+
+from job_radar_phone.domain.job_filter_rules import text_without_accents_in_lower_case
 
 MAXIMUM_AGENT_NOTE_LENGTH = 500
 
@@ -12,11 +15,16 @@ class ApplicationStatus(StrEnum):
     PENDING = "pending"
     """Collected, no decision yet: every posting starts here."""
     APPLIED = "applied"
+    """Final: an application cannot be taken back, so it never changes again."""
     SKIPPED = "skipped"
 
 
 class InvalidAgentDecisionError(ValueError):
     pass
+
+
+class AlreadyAppliedError(Exception):
+    """The agent already applied to this posting: nothing is changed, nothing sent twice."""
 
 
 @dataclass(frozen=True)
@@ -30,6 +38,23 @@ class AgentDecision:
             raise InvalidAgentDecisionError(
                 f"note longer than {MAXIMUM_AGENT_NOTE_LENGTH} characters"
             )
+
+
+@dataclass(frozen=True)
+class PossibleDuplicate:
+    """Another collected posting with the same company and title, like a re-post or the
+    same job on another site. Shown to the agent, never merged silently."""
+
+    unique_key: str
+    application_status: ApplicationStatus
+
+
+def same_job_key(company_name: str, title: str) -> str:
+    """Equal for "Dev Back-end Pleno" at "ACME" and "dev back end  pleno" at "Acme"."""
+    return " | ".join(
+        " ".join(re.findall(r"\w+", text_without_accents_in_lower_case(name)))
+        for name in (company_name, title)
+    )
 
 
 @dataclass(frozen=True)
@@ -48,3 +73,8 @@ class CollectedJobPosting:
     agent_note: str = ""
     status_updated_at: datetime | None = None
     """In UTC; None while the posting is still pending."""
+    possible_duplicates: list[PossibleDuplicate] = field(default_factory=list)
+
+    @property
+    def same_job_key(self) -> str:
+        return same_job_key(self.company_name, self.title)

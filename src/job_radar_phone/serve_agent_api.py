@@ -9,6 +9,7 @@ from pathlib import Path
 
 from job_radar_phone.application.review_collected_job_postings import ReviewCollectedJobPostings
 from job_radar_phone.infrastructure.agent_http_api import build_agent_http_server
+from job_radar_phone.infrastructure.application_base_text_file import ApplicationBaseTextFile
 from job_radar_phone.infrastructure.sqlite_job_posting_repository import (
     SqliteJobPostingRepository,
 )
@@ -27,7 +28,9 @@ def main() -> None:
     agent_api_key = AGENT_API_KEY_FILE.read_text(encoding="utf-8").strip()
     job_posting_repository = SqliteJobPostingRepository(Path(arguments.history))
     agent_http_server = build_agent_http_server(
-        ReviewCollectedJobPostings(job_posting_repository), agent_api_key, arguments.port
+        ReviewCollectedJobPostings(job_posting_repository, ApplicationBaseTextFile()),
+        agent_api_key,
+        arguments.port,
     )
     print(f"Agent API listening on 127.0.0.1:{arguments.port}", flush=True)
     try:

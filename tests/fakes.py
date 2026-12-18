@@ -83,7 +83,10 @@ class InMemoryCollectedJobPostingRepository:
     def record_agent_decision(
         self, unique_key: str, agent_decision: AgentDecision, decided_at: datetime
     ) -> bool:
-        if unique_key not in self.collected_job_postings_by_key:
+        current_job_posting = self.collected_job_postings_by_key.get(unique_key)
+        if current_job_posting is None:
+            return False
+        if current_job_posting.application_status == ApplicationStatus.APPLIED:
             return False
         self.collected_job_postings_by_key[unique_key] = replace(
             self.collected_job_postings_by_key[unique_key],
@@ -92,3 +95,11 @@ class InMemoryCollectedJobPostingRepository:
             status_updated_at=decided_at,
         )
         return True
+
+
+class FixedApplicationBaseTextSource:
+    def __init__(self, application_base_text: str | None) -> None:
+        self._application_base_text = application_base_text
+
+    def read_application_base_text(self) -> str | None:
+        return self._application_base_text

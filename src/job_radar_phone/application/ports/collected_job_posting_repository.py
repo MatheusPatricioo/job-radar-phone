@@ -22,5 +22,5 @@ class CollectedJobPostingRepository(Protocol):
     def record_agent_decision(
         self, unique_key: str, agent_decision: AgentDecision, decided_at: datetime
     ) -> bool:
-        """False when no posting has that key."""
+        """False when no posting has that key, or it is already applied (never changed)."""
         ...
