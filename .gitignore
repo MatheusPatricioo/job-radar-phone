@@ -6,3 +6,8 @@ __pycache__/
 .venv/
 .env
 *.sqlite3
+
+# Secrets never live in the repository
+secrets/
+*token*
+!tests/**
