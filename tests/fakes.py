@@ -3,6 +3,10 @@
 from dataclasses import replace
 from datetime import datetime
 
+from job_radar_phone.application.ports.application_sending_agent import (
+    AgentFailureReason,
+    ApplicationSendingAgentFailedError,
+)
 from job_radar_phone.application.ports.job_posting_notifier import JobPostingNotificationError
 from job_radar_phone.application.ports.job_site_collector import JobSiteUnavailableError
 from job_radar_phone.domain.collected_job_posting import (
@@ -103,3 +107,40 @@ class FixedApplicationBaseTextSource:
 
     def read_application_base_text(self) -> str | None:
         return self._application_base_text
+
+
+class FinishingApplicationSendingAgent:
+    def __init__(self, agent_name: str) -> None:
+        self._agent_name = agent_name
+        self.rounds_run = 0
+
+    @property
+    def agent_name(self) -> str:
+        return self._agent_name
+
+    def run_application_round(self) -> None:
+        self.rounds_run += 1
+
+
+class FailingApplicationSendingAgent:
+    def __init__(self, agent_name: str, failure_reason: AgentFailureReason) -> None:
+        self._agent_name = agent_name
+        self._failure_reason = failure_reason
+
+    @property
+    def agent_name(self) -> str:
+        return self._agent_name
+
+    def run_application_round(self) -> None:
+        raise ApplicationSendingAgentFailedError(self._failure_reason, "fake failure")
+
+
+class CrashingApplicationSendingAgent:
+    """Like an adapter with a bug: raises something no adapter should."""
+
+    @property
+    def agent_name(self) -> str:
+        return "crashing-agent"
+
+    def run_application_round(self) -> None:
+        raise RuntimeError("adapter bug")

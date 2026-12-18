@@ -115,3 +115,19 @@ is in `$PREFIX/var/log/sv/job-radar-agent-api/current`.
 ```sh
 SVDIR=$PREFIX/var/service sv status job-radar-agent-api
 ```
+
+## Several agents, one after another
+
+`config/application_sending_agents.toml` lists the agents that send the applications, in
+the order they are tried. When one is out of tokens, rate limited, not installed, too slow
+or fails, the next one is called; after one finishes, no other runs. Each attempt is logged
+with the agent's name and why it fell through. An agent is a command that reads the round's
+instructions from stdin (for example `claude --print`); adding one is a new `[[agents]]`
+entry, or a new adapter behind the `ApplicationSendingAgent` port for an agent that is not a
+command-line program.
+
+The chain never causes a second application: every agent records its decisions here, and
+`applied` is final (`409`). An agent that takes over after another failed only sees what is
+still `pending`.
+
+Nothing runs this chain yet: the agents and the time of the round are still to be chosen.
